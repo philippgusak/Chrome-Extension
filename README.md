@@ -1,1 +1,30 @@
-# Chrome-Extension
+# Focus Companion
+
+A calm new-tab dashboard with a focus timer, quick notes and a to do list. Includes a compact toolbar popup. Works offline without accounts or tracking.
+
+## Install in Chrome
+
+1. Open `chrome://extensions` in Chrome.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select this project folder (the folder containing `manifest.json`).
+4. Open a new blank tab and accept Chrome's new tab change if prompted.
+5. Pin **Focus Companion** from the extensions menu for quick toolbar access.
+
+After source changes, click Reload on the extension card and reopen its pages. If another extension controls new tabs, disable its new-tab override first.
+
+## Use
+
+- Set a duration from 1 to 120 minutes, then start, pause, resume or reset your timer.
+- Notes save automatically; check the save status. The limit is 10,000 characters.
+- Add, edit, complete and delete tasks. Filter active or completed tasks. Supports 200 tasks, with titles up to 200 characters.
+- Use Settings & help to control desktop completion notifications.
+
+Data stays in this Chrome profile and is removed when the extension is uninstalled. There is no cloud backup. If notes are edited concurrently, copy your draft before loading the saved version shown by the conflict prompt.
+
+Closing the dashboard or popup does not stop the timer. Chrome or Windows can delay notifications during sleep or when Chrome is closed. The saved finish time is reconciled when the extension next runs. System settings may block alerts; completion is still visible in the extension.
+
+## Development
+
+Plain HTML, CSS and JavaScript; no build or dependency installation needed. Use Node.js 18+ and run `npm test` for automated checks. Manual browser checks are listed in `docs/TESTING.md`. The product specification is `docs/Focus-Companion-Requirements.docx`.
+
+The original background uses local CSS gradients and requires no external assets. For visual development, a static web server can preview the interface with separate preview storage. Chrome extension testing must use Load unpacked.
