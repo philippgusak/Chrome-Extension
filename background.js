@@ -1,9 +1,10 @@
 import { defaults, apply } from './core.js';
+import './sound-service.js';
 let queue = Promise.resolve();
 const serial = work => { const result = queue.then(work); queue = result.catch(() => {}); return result; };
 async function read() {
   const data = await chrome.storage.local.get(['timer','notes','tasks','preferences']);
-  return {...defaults(), ...data};
+  return {...defaults(), ...data, preferences: {...defaults().preferences, ...data.preferences}};
 }
 async function save(s) { await chrome.storage.local.set(s); }
 async function reconcile(s) {
@@ -22,7 +23,7 @@ async function schedule(s) {
   else await chrome.alarms.clear('focus-session');
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== chrome.runtime.id) return false;
+  if (sender.id !== chrome.runtime.id || message.target) return false;
   serial(async () => {
     let state = await reconcile(await read());
     if (message.type !== 'get') {

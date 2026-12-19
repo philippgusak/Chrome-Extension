@@ -1,6 +1,6 @@
 export const defaults = () => ({
   timer: { status: 'ready', duration: 25, remaining: 1500000, end: null, session: null },
-  notes: { text: '', revision: 0 }, tasks: [], preferences: { notifications: true, section: 'timer' }
+  notes: { text: '', revision: 0 }, tasks: [], preferences: { notifications: true, section: 'timer', name: '' }
 });
 export function remaining(timer, now = Date.now()) {
   return timer.status === 'running' ? Math.max(0, timer.end - now) : timer.remaining;
@@ -12,6 +12,11 @@ export function apply(state, action, now = Date.now()) {
     return value.trim();
   };
   switch (action.type) {
+    case 'name': {
+      const name = typeof action.value === 'string' ? action.value.trim() : '';
+      if (!name || name.length > 50 || /[\u0000-\u001f\u007f]/.test(name)) throw Error('Enter a name between 1 and 50 characters.');
+      s.preferences.name = name; break;
+    }
     case 'duration':
       if (t.status !== 'ready' && t.status !== 'completed') throw Error('Reset the timer before changing its duration.');
       if (!Number.isInteger(action.value) || action.value < 1 || action.value > 120) throw Error('Choose a whole number from 1 to 120 minutes.');

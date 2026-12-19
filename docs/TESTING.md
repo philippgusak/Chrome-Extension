@@ -19,4 +19,12 @@ Record Chrome and Windows versions during installed-extension testing. Core test
 | Offline operation, permissions and performance | Manual check required |
 | Philipp approves appearance | Awaiting review |
 
-Six automated tests passed, including a mocked Chrome service-worker test for queued writes, completion deduplication, disabled notifications and storage failures. These simulations do not replace installed Chrome testing. Preview checks use isolated preview storage, not user data.
+Ten automated tests passed, including mocked Chrome service-worker tests for queued writes, completion deduplication, disabled notifications, storage failures and a single shared sound player. These simulations do not replace installed Chrome testing. Preview checks use isolated preview storage, not user data.
+
+## Nature sounds
+
+- Passed in headless Chrome: all five bundled WAV recordings decode and play, switching tracks, play/pause, volume, saved track and volume after reload, no autoplay on reload, and a readable failure message when a recording cannot load.
+- Dashboard and 380-pixel popup sound controls were visually inspected; no horizontal overflow was detected.
+- Mocked Chrome checks verify one offscreen player for concurrent requests, saved preferences, invalid-input rejection and paused state after the player is gone.
+- Installed Chrome checks still required: start sound in the popup and close it; confirm uninterrupted sound, control it from a new tab, verify no doubled audio with multiple dashboards, then pause. Restart Chrome and confirm sound stays paused until Play is pressed. Repeat with the internet disconnected.
+- Audio sources, licenses and excerpt processing are documented in `audio/CREDITS.html`.

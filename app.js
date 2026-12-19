@@ -1,4 +1,5 @@
 import { remaining } from './core.js';
+import { mountSoundPlayer } from './sound-ui.js';
 const $=id=>document.getElementById(id);
 $('app').innerHTML=`<header><div class="brand"><span aria-hidden="true">f</span>focus companion</div><time id="date"></time></header>
 <section class="intro"><div class="eyebrow">A little space for a clearer mind</div><h1>Make room for what matters.</h1><p>One task. One moment. A little more focus.</p></section>
@@ -11,7 +12,43 @@ $('app').innerHTML=`<header><div class="brand"><span aria-hidden="true">f</span>
 <dialog id="confirm-dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="actions"><button id="confirm-cancel">Cancel</button><button id="confirm-ok" class="primary">Confirm</button></div></dialog>
 <dialog id="edit-dialog"><form id="edit-form"><h2>Edit task</h2><label for="edit-title">Task title</label><input type="text" id="edit-title" maxlength="200" required><p id="edit-error" role="alert"></p><div class="actions"><button type="button" id="edit-cancel">Cancel</button><button class="primary">Save</button></div></form></dialog>
 <dialog id="settings-dialog"><h2>Your quiet corner</h2><label class="settings-row"><input id="notifications" type="checkbox"> Desktop completion notifications</label><p>Everything stays in this Chrome profile. No account, tracking or cloud sync. Your notes and tasks are removed if you uninstall the extension.</p><p>Timers continue when you close this page. Alerts may be delayed while Chrome is closed or your device is asleep. The session updates when the extension next runs.</p><p>One shared notepad · 10,000 characters<br>Up to 200 tasks · 200 characters each</p><div class="actions"><button id="settings-close" class="primary">Back to focus</button></div></dialog>`;
+mountSoundPlayer();
+const soundStyle=document.createElement('link');soundStyle.rel='stylesheet';soundStyle.href='sound.css';document.head.append(soundStyle);
+$('settings-dialog').querySelector('.actions').insertAdjacentHTML('beforebegin','<p><a class="sound-credits" href="audio/CREDITS.html" target="_blank" rel="noopener">Nature sound sources and credits</a></p>');
+$('app').hidden=true;
+document.body.insertAdjacentHTML('afterbegin', `<section id="welcome" class="welcome" aria-labelledby="welcome-title"><div class="welcome-card"><div class="brand"><span aria-hidden="true">f</span>focus companion</div><p class="eyebrow">Your own little space to focus</p><h1 id="welcome-title">A fresh start.<br>A space for you.</h1><p class="welcome-copy">Before we begin, what should we call you?</p><form id="welcome-form"><label for="welcome-name">Your name</label><input id="welcome-name" type="text" autocomplete="given-name" maxlength="50" placeholder="e.g. Philipp" required aria-describedby="welcome-error" disabled><button id="welcome-submit" class="primary" disabled>Let’s begin <span aria-hidden="true">→</span></button></form><p id="welcome-error" class="name-error" role="status">Loading your space…</p><button id="welcome-retry" class="small" hidden>Try again</button><p class="welcome-privacy">Just for your greeting. Saved only on this device.</p></div></section>`);
+$('settings-dialog').querySelector('h2').insertAdjacentHTML('afterend', `<form id="name-form" class="name-form"><label for="settings-name">Your name</label><div class="row"><input id="settings-name" type="text" maxlength="50" autocomplete="given-name" required><button class="small" id="save-name">Save name</button></div><p id="name-status" class="name-error" role="status"></p></form>`);
 $('date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+let welcomeResolved=false,entering=false;
+async function revealDashboard(animate){
+ if(entering)return;entering=true;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(animate&&!reduced){await $('welcome').animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-16px)'}],{duration:280,easing:'ease-in',fill:'forwards'}).finished;}
+ $('welcome').hidden=true;$('app').hidden=false;
+ if(animate&&!reduced)$('app').animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0)'}],{duration:420,easing:'ease-out'});
+ if(animate){const target=document.body.classList.contains('popup')?document.querySelector('[data-section][aria-pressed="true"]'):document.querySelector('.intro h1');target.tabIndex=-1;target.focus({preventScroll:true});}
+ entering=false;
+}
+function renderWelcome(){
+ const name=state.preferences.name||'';
+ document.querySelector('.intro h1').textContent=name?`Make room for you, ${name}.`:'Make room for what matters.';
+ if(document.activeElement!==$('settings-name'))$('settings-name').value=name;
+ if(name){if(!$('welcome').hidden)revealDashboard(welcomeResolved);}
+ else{$('welcome-error').textContent='';$('welcome-retry').hidden=true;$('welcome-name').disabled=false;$('welcome-submit').disabled=false;if(!welcomeResolved)$('welcome-name').focus();}
+ welcomeResolved=true;
+}
+$('welcome-form').onsubmit=async e=>{
+ e.preventDefault();$('welcome-submit').disabled=true;$('welcome-error').textContent='Saving your name…';
+ try{state=await send({type:'name',value:$('welcome-name').value});render();}
+ catch(e){$('welcome-error').textContent=e.message;$('welcome-submit').disabled=false;}
+};
+$('name-form').onsubmit=async e=>{
+ e.preventDefault();$('save-name').disabled=true;
+ try{state=await send({type:'name',value:$('settings-name').value});render();$('name-status').textContent='Name saved.';}
+ catch(e){$('name-status').textContent=e.message;}
+ finally{$('save-name').disabled=false;}
+};
+$('welcome-retry').onclick=load;
 let state,filter='all',noteRevision=0,noteDirty=false,noteBusy=0,noteFailed=false,editing=null,refreshBusy=false,lastSentText='';
 const extension=typeof chrome!=='undefined'&&!!chrome.runtime?.id;
 let previewState;
@@ -22,13 +59,13 @@ async function send(action){
  if(previewState.timer.status==='running'&&previewState.timer.end<=Date.now())previewState.timer={...previewState.timer,status:'completed',remaining:0,end:null};
  localStorage.setItem('focus-preview',JSON.stringify(previewState));return structuredClone(previewState);
 }
-function error(message){$('error-text').textContent=message;$('error').hidden=false;}
+function error(message){$('error-text').textContent=message;$('error').hidden=false;if(!$('welcome').hidden){$('welcome-error').textContent=message;$('welcome-retry').hidden=false;}}
 async function load(){if(refreshBusy)return;refreshBusy=true;try{state=await send({type:'get'});$('error').hidden=true;render();}catch(e){error('Could not load saved data. '+e.message);}finally{refreshBusy=false;}}
 async function mutate(action){try{state=await send(action);$('error').hidden=true;render();return true;}catch(e){error(e.message);return false;}}
 function confirmAction(title,text){$('confirm-title').textContent=title;$('confirm-text').textContent=text;const d=$('confirm-dialog');d.returnValue='cancel';d.showModal();return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true}));}
 $('confirm-cancel').onclick=()=>$('confirm-dialog').close('cancel');$('confirm-ok').onclick=()=>$('confirm-dialog').close('yes');
 function tick(){if(!state)return;const sec=Math.ceil(remaining(state.timer)/1000);$('clock').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');if(state.timer.status==='running'&&sec===0)load();}
-function render(){if(!state)return;const t=state.timer;
+function render(){if(!state)return;renderWelcome();const t=state.timer;
  $('timer-action').textContent={ready:'Start focus',running:'Pause',paused:'Resume',completed:'Start again'}[t.status];
  $('timer-status').textContent={ready:'Time for a fresh start.',running:'One thing at a time. You have this.',paused:'Take a breath. Resume when ready.',completed:'Session complete. Nicely done.'}[t.status];
  $('duration').disabled=$('set-duration').disabled=['running','paused'].includes(t.status);if(document.activeElement!==$('duration'))$('duration').value=t.duration;

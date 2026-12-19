@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Focus Companion",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "minimum_chrome_version": "116",
   "description": "A calm new tab with a focus timer, quick notes and a simple task list. Private and offline.",
-  "permissions": ["storage", "alarms", "notifications"],
+  "permissions": ["storage", "alarms", "notifications", "offscreen"],
   "background": { "service_worker": "background.js", "type": "module" },
   "chrome_url_overrides": { "newtab": "index.html" },
   "action": { "default_title": "Focus Companion", "default_popup": "popup.html" },
