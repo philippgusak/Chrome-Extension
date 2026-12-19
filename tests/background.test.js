@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 let listener, alarmListener, failRead=false,failWrite=false,stored={},notifications=[],alarms=new Map();
-globalThis.chrome={runtime:{id:'test',onMessage:{addListener:f=>listener=f},onStartup:{addListener(){}},onInstalled:{addListener(){}}},storage:{local:{async get(){if(failRead)throw Error('read unavailable');return structuredClone(stored);},async set(s){if(failWrite)throw Error('write unavailable');stored=structuredClone(s);}}},alarms:{async create(k,v){alarms.set(k,v);},async clear(k){alarms.delete(k);},onAlarm:{addListener:f=>alarmListener=f}},notifications:{async create(id,value){notifications.push({id,value});}}};
+globalThis.chrome={runtime:{id:'test',onMessage:{addListener:f=>listener=f},onStartup:{addListener(){}},onInstalled:{addListener(){}}},storage:{local:{async get(){if(failRead)throw Error('read unavailable');return structuredClone(stored);},async set(s){if(failWrite)throw Error('write unavailable');Object.assign(stored,structuredClone(s));}}},alarms:{async create(k,v){alarms.set(k,v);},async clear(k){alarms.delete(k);},onAlarm:{addListener:f=>alarmListener=f}},notifications:{async create(id,value){notifications.push({id,value});}}};
 await import('../background.js');
 const send=action=>new Promise(resolve=>listener(action,{id:'test'},resolve));
 test('worker persistence, recovery, notifications and failures',async()=>{
@@ -15,4 +15,15 @@ test('worker persistence, recovery, notifications and failures',async()=>{
  const before=structuredClone(stored);failRead=true;assert.equal((await send({type:'get'})).ok,false);assert.deepEqual(stored,before);failRead=false;
  failWrite=true;assert.equal((await send({type:'add',id:'fail',title:'keep draft'})).ok,false);assert.deepEqual(stored,before);failWrite=false;
  await send({type:'notifications',value:false});await send({type:'start',id:'second'});stored.timer.end=Date.now()-100;await send({type:'get'});assert.equal(notifications.length,1);
+});
+test('damaged tasks are skipped without rewriting them on unrelated saves', async () => {
+  const valid = {id:'ok', title:'Keep', done:false};
+  stored = {tasks:[null, valid], timer:{status:'running'}, preferences:{name:4}};
+  const {state} = await send({type:'get'});
+  assert.equal(state.taskWarning, true);
+  assert.deepEqual(state.tasks, [valid]);
+  assert.equal(state.timer.status, 'ready');
+  assert.equal(state.preferences.name, '');
+  assert.equal((await send({type:'name', value:'Alex'})).ok, true);
+  assert.deepEqual(stored.tasks, [null, valid]);
 });

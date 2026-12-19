@@ -16,3 +16,12 @@ test('one player across requests, persistent preferences and no automatic restar
  assert.equal((await send({type:'volume',volume:100})).ok,false);
  await send({type:'play'});assert.equal(creates,2);
 });
+test('invalid saved sound preferences recover on next selection', async () => {
+  present = false;
+  stored = {soundSettings:{track:'missing', volume:42}};
+  const {state} = await send({type:'get'});
+  assert.equal(state.track, 'rain');
+  assert.equal(state.volume, .35);
+  assert.equal((await send({type:'select',track:'birds'})).ok, true);
+  assert.equal(stored.soundSettings.track, 'birds');
+});

@@ -2,6 +2,12 @@ export const defaults = () => ({
   timer: { status: 'ready', duration: 25, remaining: 1500000, end: null, session: null },
   notes: { text: '', revision: 0 }, tasks: [], preferences: { notifications: true, section: 'timer', name: '' }
 });
+export function validTasks(tasks) {
+  if (!Array.isArray(tasks)) return [];
+  return tasks.filter(task => typeof task?.id === 'string' && task.id &&
+    typeof task.title === 'string' && task.title.trim() && typeof task.done === 'boolean');
+}
+
 export function remaining(timer, now = Date.now()) {
   return timer.status === 'running' ? Math.max(0, timer.end - now) : timer.remaining;
 }
@@ -24,6 +30,11 @@ export function apply(state, action, now = Date.now()) {
     case 'start':
       if (t.status === 'running') break;
       if (t.status === 'paused') throw Error('Use Resume to continue your session.');
+      if (action.duration !== undefined) {
+        if (!Number.isInteger(action.duration) || action.duration < 1 || action.duration > 120)
+          throw Error('Choose a whole number from 1 to 120 minutes.');
+        t.duration = action.duration;
+      }
       Object.assign(t, {status: 'running', remaining: t.duration * 60000, end: now + t.duration * 60000, session: action.id}); break;
     case 'pause':
       if (t.status === 'running') Object.assign(t, {remaining: remaining(t, now), end: null, status: 'paused'}); break;
