@@ -1,3 +1,13 @@
 .document-work/
 node_modules/
 *.zip
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+.DS_Store
+Thumbs.db
+*.crx
